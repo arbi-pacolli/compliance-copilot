@@ -1,8 +1,14 @@
 
+import os
+
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
-DATABASE_URL = "sqlite:///./compliance_copilot.db"
+DATABASE_URL = (
+    os.getenv("TEST_DATABASE_URL")
+    or os.getenv("DATABASE_URL")
+    or "sqlite:///./compliance_copilot.db"
+)
 
 engine = create_engine(
     DATABASE_URL,

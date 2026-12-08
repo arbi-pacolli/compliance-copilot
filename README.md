@@ -23,16 +23,40 @@ An AI-assisted KYC and AML compliance platform for managing client cases, tracki
 
 ## Running the Backend
 
-From the `backend` directory, activate the virtual environment and start the API:
+From the project root, start the API:
 
 ```powershell
-.\.venv\Scripts\Activate.ps1
-python -m uvicorn app.main:app --reload
+cd backend
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Open the API documentation at:
+API: http://127.0.0.1:8000
 
-http://127.0.0.1:8000/docs
+Health: http://127.0.0.1:8000/health
+
+Dashboard: http://127.0.0.1:8000/dashboard/summary
+
+## Running the Frontend
+
+From the project root, start the frontend:
+
+```powershell
+cd frontend
+npm run dev -- --host 127.0.0.1 --port 5173
+```
+
+Frontend: http://127.0.0.1:5173
+
+## Verification Commands
+
+```powershell
+cd backend
+python -m pytest -v
+
+cd frontend
+npm run build
+npm run lint
+```
 
 ## Development Status
 

@@ -7,6 +7,12 @@ from pydantic import BaseModel, ConfigDict, Field
 CaseStatus = Literal["pending", "in_review", "completed"]
 ClientType = Literal["individual", "business"]
 
+ALLOWED_CASE_STATUS_TRANSITIONS = frozenset({
+    ("pending", "in_review"),
+    ("in_review", "pending"),
+    ("in_review", "completed"),
+})
+
 
 class CaseCreate(BaseModel):
     client_name: str = Field(min_length=1, max_length=120)

@@ -5,33 +5,17 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Case
+from app.missing_information import get_missing_information
+from app.models import Case, CaseAudit
 from app.schemas.case import CaseCreate, CaseResponse, CaseUpdate
 
 router = APIRouter(prefix="/cases", tags=["Cases"])
 
-
-def get_missing_information(case: Case) -> list[str]:
-    required_fields = {
-        "occupation": "Occupation",
-        "account_purpose": "Purpose of account",
-        "expected_activity": "Expected activity",
-        "source_of_funds": "Source of funds",
-        "screening_results": "Screening results",
-        "transaction_context": "Transaction context",
-    }
-
-    missing = [
-        label
-        for field, label in required_fields.items()
-        if not getattr(case, field)
-    ]
-
-    if not case.documents:
-        missing.append("Supporting documents")
-
-    return missing
-
+ALLOWED_STATUS_TRANSITIONS = {
+    ("pending", "in_review"),
+    ("in_review", "pending"),
+    ("in_review", "completed"),
+}
 
 def serialize_case(case: Case) -> dict:
     return {
@@ -116,10 +100,37 @@ def update_case(
                 detail=f"{field} cannot be null.",
             )
 
+    status_change = None
+    if "status" in updates:
+        previous_status = case.status
+        new_status = updates["status"]
+
+        if previous_status == new_status:
+            if previous_status == "completed":
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Invalid case status transition.",
+                )
+        elif (previous_status, new_status) not in ALLOWED_STATUS_TRANSITIONS:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Invalid case status transition.",
+            )
+        else:
+            status_change = (previous_status, new_status)
+
     for field, value in updates.items():
         setattr(case, field, value)
 
     try:
+        if status_change is not None:
+            db.add(
+                CaseAudit(
+                    case_id=case.id,
+                    previous_status=status_change[0],
+                    new_status=status_change[1],
+                )
+            )
         db.commit()
         db.refresh(case)
     except Exception:
@@ -137,6 +148,12 @@ def delete_case(case_id: str, db: Session = Depends(get_db)):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Case not found.",
+        )
+
+    if db.query(CaseAudit.id).filter_by(case_id=case_id).first() is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Cases with status history cannot be deleted.",
         )
 
     try:
